@@ -3131,3 +3131,54 @@ html[data-theme="light"] {
     padding-top: calc(env(safe-area-inset-top) + 0.75rem);
   }
 }
+
+/* ── Phone layout (≤640px) ─────────────── */
+@media (max-width: 640px) {
+  /* Brand and moon share the first row; links get a full-width scrollable row. */
+  .app-body .pill-nav {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 0.75rem;
+  }
+  .app-body .pill-nav-links {
+    order: 3;
+    flex: 0 0 100%;
+    min-width: 0;
+    padding-bottom: 0.2rem;
+  }
+  .app-body .pill-nav-link {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+
+  .app-body .pill-btn {
+    white-space: nowrap;
+  }
+  .app-body .pane-head {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .app-body .pane-head .pill-btn {
+    align-self: flex-start;
+  }
+
+  .app-body .stat-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(6.75rem, 1fr));
+    gap: 0.6rem;
+  }
+  .app-body .stat-chip {
+    min-width: 0;
+    padding: 0.75rem 0.85rem;
+  }
+  .app-body .chip-value {
+    font-size: 1.35rem;
+  }
+
+  .app-body .main-pane {
+    padding: 1.25rem 1rem 2rem;
+    gap: 1.25rem;
+  }
+}
