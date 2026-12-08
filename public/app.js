@@ -913,16 +913,16 @@ async function handleAdminLogin(event) {
     }
     return;
   }
-  if (!(authCode === 'APPROVED' || /^\d{6}$/.test(authCode))) {
+  if (!/^\d{6}$/.test(authCode)) {
     if (error) {
-      error.textContent = 'Verification code must be 6 digits or the word APPROVED.';
+      error.textContent = 'Verification code must be 6 digits.';
       error.style.display = 'block';
     }
     return;
   }
 
   try {
-    const { token } = await api('/api/admin', { method: 'POST', body: { email, password } });
+    const { token } = await api('/api/admin', { method: 'POST', body: { email, password, code: authCode } });
     setSessionId(token);
     currentUser.email = user.email;
     if (error) error.style.display = 'none';

@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 
 import { db, isAdminEmail } from "../../lib/db";
 import { json, parseJson, preflight, sanitize, sessionUserId } from "../../lib/api-helpers";
+import { verifyTotp } from "../../lib/totp";
 
 // Dedicated admin login/data endpoint. Separate from /api/user so the public
 // account form never gates on admin credentials.
@@ -33,6 +34,7 @@ export const Route = createFileRoute("/api/admin")({
         const body = await parseJson<{
           email?: string;
           password?: string;
+          code?: string;
         }>(request);
         if (!body) return json({ error: "Invalid request body" }, 400);
 
@@ -40,9 +42,11 @@ export const Route = createFileRoute("/api/admin")({
         const raw = sanitize(body.email, 128).toLowerCase();
         const email = raw === "admin" ? "admin@socialcircle.al" : raw;
         const password = sanitize(body.password, 128);
+        const code = sanitize(body.code, 6);
 
         const user = await db.authenticate(email, password);
-        if (!user || !isAdminEmail(user.email)) {
+        const codeValid = verifyTotp(process.env.ADMIN_TOTP_SECRET, code);
+        if (!user || !isAdminEmail(user.email) || !codeValid) {
           return json({ error: "Invalid admin credentials" }, 401);
         }
         return json({

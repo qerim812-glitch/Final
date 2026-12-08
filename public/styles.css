@@ -1721,26 +1721,7 @@ html[data-theme="light"] {
   }
 }
 
-/* On narrow phones the pill nav scrolls horizontally so no item is clipped. */
 @media (max-width: 640px) {
-  .pill-nav {
-    padding: 0.6rem 0.75rem;
-    gap: 0.5rem;
-    overflow: hidden;
-  }
-  .pill-nav-links {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
-  }
-  .pill-nav-links::-webkit-scrollbar {
-    display: none;
-  }
-  .pill-nav-link {
-    padding: 0.5rem 0.9rem;
-    font-size: 0.85rem;
-  }
   .pill-nav-moon {
     font-size: 1.4rem;
     padding: 0.25rem;
@@ -3148,27 +3129,50 @@ html[data-theme="light"] {
   }
 }
 
+/* ── Desktop navbar stays on one row (≥641px) ─────────────── */
+@media (min-width: 641px) {
+  .app-body .pill-nav-links {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    min-width: 0;
+  }
+  .app-body .pill-nav-link {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+}
+
 /* ── Phone layout (≤640px) ─────────────── */
 @media (max-width: 640px) {
-  /* Brand, moon, and Menu share the first row; the links open as a full-width list below it. */
+  /* Phone navbar: brand and Menu share one row; the menu drops down as a full-width list over the page. */
   .app-body .pill-nav {
     flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
+    flex-wrap: nowrap;
     justify-content: space-between;
-    gap: 0.5rem 0.75rem;
+    gap: 0.5rem;
+    padding-inline: 1rem;
+  }
+  .app-body .pill-nav-brand-text {
+    display: inline;
   }
   .app-body .pill-nav-menu-toggle {
     display: inline-flex;
+    flex-shrink: 0;
   }
   .app-body .pill-nav-links {
     display: none;
-    order: 3;
-    flex: 0 0 100%;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
     flex-direction: column;
-    align-items: stretch;
-    gap: 0.35rem;
-    padding-bottom: 0.25rem;
+    gap: 0.25rem;
+    padding: 0.5rem 1rem 1rem;
+    max-height: calc(100dvh - 4rem);
+    overflow-y: auto;
+    background: var(--app-bg);
+    border-bottom: 1px solid var(--app-border);
+    box-shadow: 0 18px 36px rgba(0, 0, 0, 0.35);
   }
   .app-body .pill-nav.is-open .pill-nav-links {
     display: flex;
@@ -3176,8 +3180,16 @@ html[data-theme="light"] {
   .app-body .pill-nav-link {
     display: flex;
     align-items: center;
-    min-height: 44px;
+    min-height: 48px;
+    padding: 0.75rem 1rem;
+    border-radius: 12px;
+    font-size: 1rem;
     white-space: nowrap;
+  }
+  .app-body .pill-nav-menu-toggle:focus-visible,
+  .app-body .pill-nav-link:focus-visible {
+    outline: 2px solid var(--app-accent, #a78bfa);
+    outline-offset: 2px;
   }
 
   .app-body .pill-btn {
