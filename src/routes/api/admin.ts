@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { db, isAdminEmail } from "../../lib/db";
-import { json, parseJson, preflight, sanitize } from "../../lib/api-helpers";
+import { json, parseJson, preflight, sanitize, sessionUserId } from "../../lib/api-helpers";
 
 // Dedicated admin login/data endpoint. Separate from /api/user so the public
 // account form never gates on admin credentials.
@@ -10,11 +10,11 @@ export const Route = createFileRoute("/api/admin")({
     handlers: {
       OPTIONS: async () => preflight(),
 
-      // Returns bookings + reports for the admin spreadsheet. Requires a POST
-      // login first (the client caches the admin's userId then calls this).
+      // Returns bookings + reports for the admin spreadsheet. Requires a valid
+      // admin session token issued by POST.
       GET: async ({ request }) => {
-        const header = request.headers.get("x-user-id") ?? "";
-        const user = db.getUser(header);
+        const userId = sessionUserId(request);
+        const user = userId ? db.getUser(userId) : undefined;
         if (!user || !isAdminEmail(user.email)) {
           return json({ error: "Admin required" }, 403);
         }
@@ -45,7 +45,10 @@ export const Route = createFileRoute("/api/admin")({
         if (!user || !isAdminEmail(user.email)) {
           return json({ error: "Invalid admin credentials" }, 401);
         }
-        return json({ user: { userId: user.userId, email: user.email } });
+        return json({
+          user: { userId: user.userId, email: user.email },
+          token: db.createSession(user.userId),
+        });
       },
     },
   },

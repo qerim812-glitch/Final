@@ -1,11 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { db, isAdminEmail } from "../../../lib/db";
-import { json, parseJson, preflight, sanitize } from "../../../lib/api-helpers";
+import { json, parseJson, preflight, sanitize, sessionUserId } from "../../../lib/api-helpers";
 
 function requireAdmin(request: Request): boolean {
-  const userId = request.headers.get("x-user-id") ?? "";
-  const user = db.getUser(userId);
+  const userId = sessionUserId(request);
+  const user = userId ? db.getUser(userId) : undefined;
   return isAdminEmail(user?.email);
 }
 

@@ -3125,6 +3125,22 @@ html[data-theme="light"] {
   }
 }
 
+/* Menu toggle: hidden on desktop, shown on phones (see phone block below) */
+.app-body .pill-nav-menu-toggle {
+  display: none;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 44px;
+  padding: 0.5rem 0.95rem;
+  border: 1px solid var(--app-border);
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
 /* iOS safe areas for sticky navbar */
 @supports (padding: env(safe-area-inset-top)) {
   .app-body .pill-nav {
@@ -3134,7 +3150,7 @@ html[data-theme="light"] {
 
 /* ── Phone layout (≤640px) ─────────────── */
 @media (max-width: 640px) {
-  /* Brand and moon share the first row; links get a full-width scrollable row. */
+  /* Brand, moon, and Menu share the first row; the links open as a full-width list below it. */
   .app-body .pill-nav {
     flex-direction: row;
     flex-wrap: wrap;
@@ -3142,14 +3158,25 @@ html[data-theme="light"] {
     justify-content: space-between;
     gap: 0.5rem 0.75rem;
   }
+  .app-body .pill-nav-menu-toggle {
+    display: inline-flex;
+  }
   .app-body .pill-nav-links {
+    display: none;
     order: 3;
     flex: 0 0 100%;
-    min-width: 0;
-    padding-bottom: 0.2rem;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.35rem;
+    padding-bottom: 0.25rem;
+  }
+  .app-body .pill-nav.is-open .pill-nav-links {
+    display: flex;
   }
   .app-body .pill-nav-link {
-    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    min-height: 44px;
     white-space: nowrap;
   }
 

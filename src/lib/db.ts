@@ -191,24 +191,77 @@ function id(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-// Deterministic, non-reversible digest. Not real password hashing — a prototype
-// placeholder. Swap for bcrypt/argon2 when you add a real backend.
+const PBKDF2_ITERATIONS = 600_000;
+const PBKDF2_SALT_BYTES = 16;
+const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const encoder = new TextEncoder();
+
+// Opaque session tokens issued at sign-in. Clients hold only the token, so a
+// guessable user id can no longer act as a credential.
+const sessions = new Map<string, { userId: string; expiresAt: number }>();
+
+function toHex(bytes: Uint8Array): string {
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function fromHex(hex: string): Uint8Array {
+  const bytes = new Uint8Array(hex.length / 2);
+  for (let i = 0; i < bytes.length; i++) {
+    bytes[i] = Number.parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+  }
+  return bytes;
+}
+
+function constantTimeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+async function derivePbkdf2(password: string, salt: Uint8Array, iterations: number): Promise<string> {
+  const key = await crypto.subtle.importKey("raw", encoder.encode(password), "PBKDF2", false, [
+    "deriveBits",
+  ]);
+  const bits = await crypto.subtle.deriveBits(
+    { name: "PBKDF2", hash: "SHA-256", salt, iterations },
+    key,
+    256,
+  );
+  return toHex(new Uint8Array(bits));
+}
+
+// Stored format: pbkdf2$<iterations>$<saltHex>$<hashHex>
 async function hashPassword(password: string): Promise<string> {
-  const bytes = new TextEncoder().encode(`sc:${password}`);
-  const digest = await crypto.subtle.digest("SHA-256", bytes);
-  return Array.from(new Uint8Array(digest))
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
+  const salt = crypto.getRandomValues(new Uint8Array(PBKDF2_SALT_BYTES));
+  const digest = await derivePbkdf2(password, salt, PBKDF2_ITERATIONS);
+  return `pbkdf2$${PBKDF2_ITERATIONS}$${toHex(salt)}$${digest}`;
+}
+
+// Accounts created before salted hashing (including the seeded admins) hold an
+// unsalted SHA-256 digest. They still verify and are re-hashed on sign-in.
+async function legacyDigest(password: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", encoder.encode(`sc:${password}`));
+  return toHex(new Uint8Array(digest));
+}
+
+async function verifyPassword(password: string, stored: string): Promise<boolean> {
+  const parts = stored.split("$");
+  if (parts[0] === "pbkdf2" && parts.length === 4) {
+    const iterations = Number.parseInt(parts[1], 10);
+    if (!Number.isFinite(iterations) || iterations < 1) return false;
+    const derived = await derivePbkdf2(password, fromHex(parts[2]), iterations);
+    return constantTimeEqual(derived, parts[3]);
+  }
+  return constantTimeEqual(await legacyDigest(password), stored);
 }
 
 export const db = {
+  findUserByEmail(email: string): User | undefined {
+    return Array.from(store.users.values()).find((u) => u.email === email);
+  },
+
   async createUser(email: string, password: string, ageRange: string): Promise<User> {
-    const existing = Array.from(store.users.values()).find((u) => u.email === email);
-    if (existing) {
-      existing.passwordHash = await hashPassword(password);
-      existing.ageRange = ageRange || existing.ageRange;
-      return existing;
-    }
     const user: User = {
       userId: `USR-${store.nextUserSeq++}`,
       email,
@@ -221,9 +274,29 @@ export const db = {
   },
 
   async authenticate(email: string, password: string): Promise<User | null> {
-    const user = Array.from(store.users.values()).find((u) => u.email === email);
+    const user = this.findUserByEmail(email);
     if (!user) return null;
-    return user.passwordHash === (await hashPassword(password)) ? user : null;
+    if (!(await verifyPassword(password, user.passwordHash))) return null;
+    if (!user.passwordHash.startsWith("pbkdf2$")) {
+      user.passwordHash = await hashPassword(password);
+    }
+    return user;
+  },
+
+  createSession(userId: string): string {
+    const token = crypto.randomUUID();
+    sessions.set(token, { userId, expiresAt: Date.now() + SESSION_TTL_MS });
+    return token;
+  },
+
+  resolveSession(token: string): string | null {
+    const session = sessions.get(token);
+    if (!session) return null;
+    if (session.expiresAt <= Date.now()) {
+      sessions.delete(token);
+      return null;
+    }
+    return session.userId;
   },
 
   getUser(userId: string): User | undefined {
@@ -247,6 +320,7 @@ export const db = {
 
   deleteUser(userId: string): void {
     store.users.delete(userId);
+    for (const [token, session] of sessions) if (session.userId === userId) sessions.delete(token);
     store.favorites.delete(userId);
     for (const [k, b] of store.bookings) if (b.userId === userId) store.bookings.delete(k);
     for (const [k, r] of store.reviews) if (r.userId === userId) store.reviews.delete(k);
