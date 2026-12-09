@@ -647,17 +647,23 @@ async function handleInitialRegistration(event) {
   if (hasError) return;
 
   try {
+    const deviceId = await getDeviceHash();
+    const { data: taken } = await sb.rpc('device_has_account', { p_device_hash: deviceId });
+    if (taken) {
+      showError(emailError, 'An account already exists on this device. Please sign in instead.');
+      return;
+    }
     const { data, error } = await sb.auth.signUp({
       email,
       password,
       options: {
-        data: { display_name: displayName, date_of_birth: dob },
+        data: { display_name: displayName, date_of_birth: dob, device_id: deviceId },
         emailRedirectTo: window.location.origin + '/',
       },
     });
     if (error) {
       const msg = /database error/i.test(error.message || '')
-        ? 'Could not create the account. Check your details (you must be 18+) and try again.'
+        ? 'Could not create the account. You must be 18+, and only one account is allowed per device.'
         : errText(error, 'Registration failed');
       showError(emailError, msg);
       return;
@@ -670,6 +676,43 @@ async function handleInitialRegistration(event) {
   } catch (err) {
     showError(emailError, errText(err, 'Registration failed'));
   }
+}
+
+/* Device id (one account per device, best effort). A random id is kept in
+   localStorage, a cookie and IndexedDB so clearing one place doesn't reset it;
+   only its SHA-256 hash is sent to the server. */
+const DEVICE_KEY = 'sc_device';
+function idbDevice(value) {
+  return new Promise((resolve) => {
+    try {
+      const req = indexedDB.open('sc_device_db', 1);
+      req.onupgradeneeded = () => req.result.createObjectStore('kv');
+      req.onerror = () => resolve(null);
+      req.onsuccess = () => {
+        const tx = req.result.transaction('kv', 'readwrite');
+        const store = tx.objectStore('kv');
+        if (value) { store.put(value, DEVICE_KEY); tx.oncomplete = () => resolve(value); return; }
+        const get = store.get(DEVICE_KEY);
+        get.onsuccess = () => resolve(get.result || null);
+        get.onerror = () => resolve(null);
+      };
+    } catch { resolve(null); }
+  });
+}
+function cookieDevice() {
+  const m = document.cookie.match(/(?:^|; )sc_device=([0-9a-f-]{36,80})/);
+  return m ? m[1] : null;
+}
+async function getDeviceHash() {
+  let id = null;
+  try { id = localStorage.getItem(DEVICE_KEY); } catch {}
+  id = id || cookieDevice() || (await idbDevice());
+  if (!id || !/^[0-9a-f-]{36,80}$/.test(id)) id = crypto.randomUUID() + '-' + crypto.randomUUID().slice(0, 8);
+  try { localStorage.setItem(DEVICE_KEY, id); } catch {}
+  document.cookie = `sc_device=${id}; max-age=${60 * 60 * 24 * 365 * 5}; path=/; SameSite=Lax; Secure`;
+  await idbDevice(id);
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('sc-device:' + id));
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
 async function handleSignIn(event) {
