@@ -622,6 +622,7 @@ async function handleInitialRegistration(event) {
   const confirmPassword = document.getElementById('confirm-password').value;
   const displayName = (document.getElementById('initial-display-name')?.value || '').trim();
   const dob = document.getElementById('initial-dob')?.value || '';
+  const gender = document.getElementById('initial-gender')?.value || '';
   const emailError = document.getElementById('registration-email-error');
   const passwordError = document.getElementById('registration-password-error');
   const dobError = document.getElementById('registration-dob-error');
@@ -644,6 +645,9 @@ async function handleInitialRegistration(event) {
   } else if (age < 18) {
     showError(dobError, 'You must be at least 18 years old to join.'); hasError = true;
   } else showError(dobError, '');
+  if (gender !== 'male' && gender !== 'female') {
+    showError(dobError, 'Please select your gender.'); hasError = true;
+  }
   if (hasError) return;
 
   try {
@@ -657,7 +661,7 @@ async function handleInitialRegistration(event) {
       email,
       password,
       options: {
-        data: { display_name: displayName, date_of_birth: dob, device_id: deviceId },
+        data: { display_name: displayName, date_of_birth: dob, gender, device_id: deviceId },
         emailRedirectTo: window.location.origin + '/',
       },
     });
