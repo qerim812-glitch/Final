@@ -163,7 +163,7 @@ async function loadSession() {
 
 async function fetchProfile(uid) {
   const { data, error } = await sb.from('profiles')
-    .select('id, email, display_name, date_of_birth, is_suspended, created_at')
+    .select('id, email, display_name, date_of_birth, gender, is_suspended, created_at')
     .eq('id', uid).maybeSingle();
   if (error) throw error;
   return data;
@@ -473,6 +473,8 @@ function updateAccountUI() {
   set('display-user-password', '••••••••');
   const age = p ? ageFromDob(p.date_of_birth) : null;
   set('display-user-age', age === null ? 'Not Specified' : String(age));
+  const g = p && p.gender;
+  set('display-user-gender', g === 'male' ? 'Male' : g === 'female' ? 'Female' : 'Not Specified');
   set('display-user-booking', next ? venueName(next.venue_slug) + (next.location_id ? ` — ${locationName(next.location_id)}` : '') : 'None');
   set('display-user-date', next ? next.booking_date : 'N/A');
   set('display-user-time', next ? fmtTime(next.booking_time) : 'N/A');
