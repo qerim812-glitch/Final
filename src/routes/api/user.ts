@@ -21,8 +21,7 @@ export const Route = createFileRoute("/api/user")({
       // render without a second round-trip.
       GET: async ({ request }) => {
         const userId = sessionUserId(request);
-        if (!userId) return json({ user: null, bookings: [], favorites: [] });
-        const user = db.getUser(userId);
+        const user = userId ? db.getUser(userId) : undefined;
         if (!user) return json({ user: null, bookings: [], favorites: [] });
         return json({
           user: publicUser(user),
@@ -31,8 +30,8 @@ export const Route = createFileRoute("/api/user")({
         });
       },
 
-      // Register or log in. The same endpoint handles both so the welcome modal
-      // can send one request regardless of whether the email is new.
+      // Register or sign in. Both paths return an opaque session token that the
+      // browser sends back in the x-session-token header.
       POST: async ({ request }) => {
         const body = await parseJson<{
           email?: string;
@@ -52,18 +51,20 @@ export const Route = createFileRoute("/api/user")({
         if (body.action === "login") {
           const existing = await db.authenticate(email, password);
           if (!existing) return json({ error: "Invalid email or password" }, 401);
-          return json({ user: publicUser(existing) });
+          return json({ user: publicUser(existing), token: db.createSession(existing.userId) });
+        }
+
+        // Never overwrite an existing account from an unauthenticated request.
+        if (db.findUserByEmail(email)) {
+          return json({ error: "An account with this email already exists. Sign in instead." }, 409);
         }
 
         const safeAge = VALID_AGES.has(ageRange) ? ageRange : "";
         const user = await db.createUser(email, password, safeAge);
         db.addActivity(user.userId, "registered");
-        return json({ user: publicUser(user) });
+        return json({ user: publicUser(user), token: db.createSession(user.userId) });
       },
 
-      // Profile edits — email, age, password. Scoped to the session user.
-      // Sending {"action":"logout"} clears server-side activity but the client
-      // is responsible for forgetting its own session id.
       DELETE: async ({ request }) => {
         const userId = sessionUserId(request);
         if (!userId) return json({ error: "Not authenticated" }, 401);

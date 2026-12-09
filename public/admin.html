@@ -26,7 +26,11 @@
       >
         🌙
       </button>
-      <div class="pill-nav-links">
+      <button type="button" class="pill-nav-menu-toggle" aria-expanded="false" aria-controls="pill-nav-links">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          Menu
+        </button>
+        <div class="pill-nav-links" id="pill-nav-links">
         <a class="pill-nav-link" data-page="home" href="home.html">Home</a>
         <a class="pill-nav-link" data-page="booking" href="booking.html">Bookings</a>
         <a class="pill-nav-link" data-page="chat" href="chat.html">Community Chat</a>
@@ -56,16 +60,10 @@
             <input type="password" id="admin-password" required placeholder="••••••••">
           </div>
 
-          <div class="qr-container">
-            <strong style="font-size: 0.9rem; color: var(--text);">Microsoft Authenticator Setup</strong>
-            <p style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.2rem;">Scan with Microsoft Authenticator phone app to link your account:</p>
-            <img src="https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=otpauth://totp/TheSocialCircle:Admin?secret=JBSWY3DPEHPK3PXP&issuer=MicrosoftAuthenticator" alt="Microsoft Authenticator QR Code">
-            <div style="font-size: 0.75rem; color: var(--text-muted);">Secret Key: <code>JBSWY3DPEHPK3PXP</code></div>
-          </div>
 
           <div class="form-group">
-            <label for="admin-2fa">Microsoft Authenticator Code / Phone Approval</label>
-            <input type="text" id="admin-2fa" required placeholder="6-digit code or type 'APPROVED'">
+            <label for="admin-2fa">Authenticator code</label>
+            <input type="text" id="admin-2fa" required inputmode="numeric" autocomplete="one-time-code" pattern="\d{6}" placeholder="6-digit code">
           </div>
           <button type="submit" class="btn-primary" style="width: 100%;">Verify & Open Portal</button>
         </form>

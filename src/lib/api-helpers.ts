@@ -1,11 +1,7 @@
-// Shared request helpers for API routes: JSON responses, security headers,
-// input sanitisation, and lightweight session identification.
+// Shared request helpers for API routes: JSON responses, input sanitisation,
+// and session lookup from an opaque server-issued token.
 
-const CORS_HEADERS = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, x-user-id",
-};
+import { db } from "./db";
 
 const SECURITY_HEADERS = {
   "X-Content-Type-Options": "nosniff",
@@ -18,14 +14,13 @@ export function json(payload: unknown, status = 200): Response {
     headers: {
       "Content-Type": "application/json; charset=utf-8",
       "Cache-Control": "no-store",
-      ...CORS_HEADERS,
       ...SECURITY_HEADERS,
     },
   });
 }
 
 export function preflight(): Response {
-  return new Response(null, { status: 204, headers: { ...CORS_HEADERS, ...SECURITY_HEADERS } });
+  return new Response(null, { status: 204, headers: SECURITY_HEADERS });
 }
 
 export function sanitize(value: unknown, max = 256): string {
@@ -37,11 +32,15 @@ export function isValidEmail(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && email.length >= 6 && email.length <= 60;
 }
 
+export function sessionToken(request: Request): string | null {
+  const header = request.headers.get("x-session-token");
+  if (!header || header.length > 128) return null;
+  return header;
+}
+
 export function sessionUserId(request: Request): string | null {
-  const header = request.headers.get("x-user-id");
-  if (!header) return null;
-  const clean = sanitize(header, 64);
-  return clean.startsWith("USR-") ? clean : null;
+  const token = sessionToken(request);
+  return token ? db.resolveSession(token) : null;
 }
 
 export async function parseJson<T = Record<string, unknown>>(request: Request): Promise<T | null> {

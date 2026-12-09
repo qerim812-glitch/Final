@@ -125,15 +125,14 @@ let selectedPlace = null;
 function getSessionId() {
   try { return localStorage.getItem(SESSION_KEY) || ''; } catch { return ''; }
 }
-function setSessionId(id) {
-  try { id ? localStorage.setItem(SESSION_KEY, id) : localStorage.removeItem(SESSION_KEY); } catch {}
-  currentUser.userId = id;
+function setSessionId(token) {
+  try { token ? localStorage.setItem(SESSION_KEY, token) : localStorage.removeItem(SESSION_KEY); } catch {}
 }
 
 async function api(path, { method = 'GET', body } = {}) {
   const headers = { 'Content-Type': 'application/json' };
   const session = getSessionId();
-  if (session) headers['x-user-id'] = session;
+  if (session) headers['x-session-token'] = session;
   const res = await fetch(path, {
     method,
     headers,
@@ -169,6 +168,13 @@ function applyTheme(theme) {
     if (btn && btn.id === 'theme-toggle') btn.textContent = isDark ? '🌙' : '☀️';
   });
 }
+function toggleNavMenu(event) {
+  const toggle = event.currentTarget;
+  const nav = toggle.closest('.pill-nav');
+  const isOpen = nav.classList.toggle('is-open');
+  toggle.setAttribute('aria-expanded', String(isOpen));
+}
+
 function initDarkMode() {
   const saved = localStorage.getItem(THEME_KEY) || 'dark';
   applyTheme(saved);
@@ -461,8 +467,8 @@ async function handleInitialRegistration(event) {
   if (hasError) return;
 
   try {
-    const { user } = await api('/api/user', { method: 'POST', body: { email, password, ageRange } });
-    setSessionId(user.userId);
+    const { token } = await api('/api/user', { method: 'POST', body: { email, password, ageRange } });
+    setSessionId(token);
     await loadUserState();
     window.location.href = 'home.html';
   } catch (err) {
@@ -486,11 +492,11 @@ async function handleSignIn(event) {
   const normalised = email.toLowerCase() === 'admin' ? 'admin@socialcircle.al' : email;
 
   try {
-    const { user } = await api('/api/user', {
+    const { user, token } = await api('/api/user', {
       method: 'POST',
       body: { email: normalised, password, action: 'login' },
     });
-    setSessionId(user.userId);
+    setSessionId(token);
     await loadUserState();
     window.location.href = ADMIN_EMAILS.has((user.email || '').toLowerCase())
       ? 'admin.html'
@@ -907,17 +913,17 @@ async function handleAdminLogin(event) {
     }
     return;
   }
-  if (!(authCode === 'APPROVED' || /^\d{6}$/.test(authCode))) {
+  if (!/^\d{6}$/.test(authCode)) {
     if (error) {
-      error.textContent = 'Verification code must be 6 digits or the word APPROVED.';
+      error.textContent = 'Verification code must be 6 digits.';
       error.style.display = 'block';
     }
     return;
   }
 
   try {
-    const { user } = await api('/api/admin', { method: 'POST', body: { email, password } });
-    setSessionId(user.userId);
+    const { token } = await api('/api/admin', { method: 'POST', body: { email, password, code: authCode } });
+    setSessionId(token);
     currentUser.email = user.email;
     if (error) error.style.display = 'none';
     document.getElementById('admin-login-view').style.display = 'none';
@@ -1278,6 +1284,9 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   const themeBtn = document.getElementById('theme-toggle');
   if (themeBtn) themeBtn.addEventListener('click', toggleDarkMode);
+
+  const navMenuToggle = document.querySelector('.pill-nav-menu-toggle');
+  if (navMenuToggle) navMenuToggle.addEventListener('click', toggleNavMenu);
 
   const chatCountDisplay = document.getElementById('chat-count-display');
   if (chatCountDisplay) chatCountDisplay.textContent = userChatCount;

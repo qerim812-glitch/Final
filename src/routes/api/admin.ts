@@ -1,7 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { db, isAdminEmail } from "../../lib/db";
-import { json, parseJson, preflight, sanitize } from "../../lib/api-helpers";
+import { json, parseJson, preflight, sanitize, sessionUserId } from "../../lib/api-helpers";
+import { verifyTotp } from "../../lib/totp";
 
 // Dedicated admin login/data endpoint. Separate from /api/user so the public
 // account form never gates on admin credentials.
@@ -10,11 +11,11 @@ export const Route = createFileRoute("/api/admin")({
     handlers: {
       OPTIONS: async () => preflight(),
 
-      // Returns bookings + reports for the admin spreadsheet. Requires a POST
-      // login first (the client caches the admin's userId then calls this).
+      // Returns bookings + reports for the admin spreadsheet. Requires a valid
+      // admin session token issued by POST.
       GET: async ({ request }) => {
-        const header = request.headers.get("x-user-id") ?? "";
-        const user = db.getUser(header);
+        const userId = sessionUserId(request);
+        const user = userId ? db.getUser(userId) : undefined;
         if (!user || !isAdminEmail(user.email)) {
           return json({ error: "Admin required" }, 403);
         }
@@ -33,6 +34,7 @@ export const Route = createFileRoute("/api/admin")({
         const body = await parseJson<{
           email?: string;
           password?: string;
+          code?: string;
         }>(request);
         if (!body) return json({ error: "Invalid request body" }, 400);
 
@@ -40,12 +42,17 @@ export const Route = createFileRoute("/api/admin")({
         const raw = sanitize(body.email, 128).toLowerCase();
         const email = raw === "admin" ? "admin@socialcircle.al" : raw;
         const password = sanitize(body.password, 128);
+        const code = sanitize(body.code, 6);
 
         const user = await db.authenticate(email, password);
-        if (!user || !isAdminEmail(user.email)) {
+        const codeValid = verifyTotp(process.env.ADMIN_TOTP_SECRET, code);
+        if (!user || !isAdminEmail(user.email) || !codeValid) {
           return json({ error: "Invalid admin credentials" }, 401);
         }
-        return json({ user: { userId: user.userId, email: user.email } });
+        return json({
+          user: { userId: user.userId, email: user.email },
+          token: db.createSession(user.userId),
+        });
       },
     },
   },
