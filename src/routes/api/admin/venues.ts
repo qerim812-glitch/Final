@@ -1,13 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { db, isAdminEmail } from "../../../lib/db";
-import { json, parseJson, preflight, sanitize, sessionUserId } from "../../../lib/api-helpers";
+import { db } from "../../../lib/db";
+import {
+  json,
+  parseJson,
+  preflight,
+  requireAdmin,
+  safeHttpUrl,
+  sanitize,
+} from "../../../lib/api-helpers";
 
-function requireAdmin(request: Request): boolean {
-  const userId = sessionUserId(request);
-  const user = userId ? db.getUser(userId) : undefined;
-  return isAdminEmail(user?.email);
-}
 
 type VenueBody = {
   id?: string;
@@ -28,6 +30,10 @@ function toInt(v: unknown, fallback = 0): number {
   return Number.isFinite(n) ? Math.trunc(n) : fallback;
 }
 
+function clamp(n: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, n));
+}
+
 export const Route = createFileRoute("/api/admin/venues")({
   server: {
     handlers: {
@@ -45,7 +51,8 @@ export const Route = createFileRoute("/api/admin/venues")({
         if (!body) return json({ error: "Invalid body" }, 400);
 
         const op = sanitize(body.op, 16) || "create";
-        const venueId = sanitize(body.id, 64);
+        const venueId = sanitize(body.id, 64).toLowerCase();
+        if (venueId && !/^[a-z0-9-]+$/.test(venueId)) return json({ error: "Invalid id" }, 400);
 
         if (op === "delete") {
           if (!venueId) return json({ error: "Missing id" }, 400);
@@ -54,13 +61,13 @@ export const Route = createFileRoute("/api/admin/venues")({
         }
 
         const name = sanitize(body.name, 128);
-        const image = sanitize(body.image, 1024);
+        const image = safeHttpUrl(body.image);
         const description = sanitize(body.description, 1024);
-        const locationUrl = sanitize(body.locationUrl, 1024);
-        const minAge = toInt(body.minAge, 18);
-        const maxAge = toInt(body.maxAge, 99);
-        const activeCount = toInt(body.activeCount, 0);
-        const totalBookings = toInt(body.totalBookings, 0);
+        const locationUrl = safeHttpUrl(body.locationUrl);
+        const minAge = clamp(toInt(body.minAge, 18), 0, 120);
+        const maxAge = clamp(toInt(body.maxAge, 99), minAge, 120);
+        const activeCount = clamp(toInt(body.activeCount, 0), 0, 1_000_000);
+        const totalBookings = clamp(toInt(body.totalBookings, 0), 0, 1_000_000_000);
         const hasLocationsDropdown =
           body.hasLocationsDropdown === true || body.hasLocationsDropdown === "true";
 

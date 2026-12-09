@@ -1,7 +1,7 @@
 // Shared request helpers for API routes: JSON responses, input sanitisation,
 // and session lookup from an opaque server-issued token.
 
-import { db } from "./db";
+import { db, type User } from "./db";
 
 const SECURITY_HEADERS = {
   "X-Content-Type-Options": "nosniff",
@@ -43,9 +43,35 @@ export function sessionUserId(request: Request): string | null {
   return token ? db.resolveSession(token) : null;
 }
 
+// Admin APIs need both an admin account and a session opened through the
+// password + TOTP admin login. A normal sign-in session never qualifies.
+export function requireAdmin(request: Request): User | null {
+  const token = sessionToken(request);
+  const session = token ? db.getSession(token) : null;
+  if (!session || !session.admin) return null;
+  const user = db.getUser(session.userId);
+  return user && user.isAdmin ? user : null;
+}
+
+// Accepts only http(s) URLs, so a stored value can never become a
+// javascript: link or similar when rendered.
+export function safeHttpUrl(value: unknown, max = 1024): string {
+  const raw = typeof value === "string" ? value.trim().slice(0, max) : "";
+  if (!raw) return "";
+  try {
+    const url = new URL(raw);
+    return url.protocol === "https:" || url.protocol === "http:" ? url.toString() : "";
+  } catch {
+    return "";
+  }
+}
+
 export async function parseJson<T = Record<string, unknown>>(request: Request): Promise<T | null> {
   try {
+    const length = Number(request.headers.get("content-length") ?? 0);
+    if (length > 64 * 1024) return null;
     const text = await request.text();
+    if (text.length > 64 * 1024) return null;
     return text ? (JSON.parse(text) as T) : ({} as T);
   } catch {
     return null;

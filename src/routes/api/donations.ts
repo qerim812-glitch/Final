@@ -1,13 +1,29 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { db, isAdminEmail } from "../../lib/db";
-import { json, parseJson, preflight, sanitize, sessionUserId } from "../../lib/api-helpers";
+import { db } from "../../lib/db";
+import {
+  json,
+  parseJson,
+  preflight,
+  requireAdmin,
+  sanitize,
+  sessionUserId,
+} from "../../lib/api-helpers";
 
 function isAdmin(request: Request): boolean {
-  const userId = sessionUserId(request);
-  const user = userId ? db.getUser(userId) : undefined;
-  return isAdminEmail(user?.email);
+  return requireAdmin(request) !== null;
 }
+
+const ALLOWED_METHODS = new Set([
+  "stripe",
+  "bank",
+  "card",
+  "paypal",
+  "wallets",
+  "bitcoin",
+  "crypto",
+  "online",
+]);
 
 export const Route = createFileRoute("/api/donations")({
   server: {
@@ -33,8 +49,10 @@ export const Route = createFileRoute("/api/donations")({
 
         const amount = Number(body.amount);
         const method = sanitize(body.method, 32);
-        if (!(amount > 0)) return json({ error: "Amount must be > 0" }, 400);
-        if (!method) return json({ error: "Payment method required" }, 400);
+        if (!Number.isFinite(amount) || amount <= 0 || amount > 1_000_000) {
+          return json({ error: "Amount must be between 0 and 1,000,000" }, 400);
+        }
+        if (!ALLOWED_METHODS.has(method)) return json({ error: "Payment method required" }, 400);
 
         const donation = db.addDonation({
           userId,

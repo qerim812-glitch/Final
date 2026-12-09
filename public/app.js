@@ -144,6 +144,17 @@ async function api(path, { method = 'GET', body } = {}) {
   return data;
 }
 
+// Only http(s) URLs may reach an href/src; anything else (javascript:, data:)
+// becomes a harmless '#'. Output is HTML-escaped for attribute context.
+function safeUrl(url) {
+  try {
+    const u = new URL(String(url ?? ''), window.location.origin);
+    return u.protocol === 'https:' || u.protocol === 'http:' ? escapeHTML(u.href) : '#';
+  } catch {
+    return '#';
+  }
+}
+
 function escapeHTML(str) {
   const map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' };
   return String(str ?? '').replace(/[&<>"']/g, (c) => map[c]);
@@ -281,6 +292,7 @@ async function loadUserState() {
     if (!user) { setSessionId(''); return; }
     currentUser.userId = user.userId;
     currentUser.email = user.email;
+    currentUser.isAdmin = Boolean(user.isAdmin);
     currentUser.ageRange = user.ageRange || '';
     currentUser.createdAt = user.createdAt || '';
     currentUser.bookings = bookings || [];
@@ -300,9 +312,9 @@ function hasRegisteredUser() {
   return Boolean(getSessionId() && currentUser.email);
 }
 
-const ADMIN_EMAILS = new Set(['admin@socialcircle.al', 'mexhidara1@gmail.com']);
+// UI hint only — every admin API is enforced on the server.
 function isAdminUser() {
-  return ADMIN_EMAILS.has((currentUser.email || '').toLowerCase());
+  return Boolean(currentUser.isAdmin);
 }
 
 function setupNavigationState() {
@@ -332,24 +344,25 @@ function createCardHTML(place, showActions) {
       </div>`;
   }
   const isFav = currentUser.favorites && currentUser.favorites.includes(place.id);
-  const favBtn = `<button class="favorite-btn${isFav ? ' active' : ''}" data-venue="${place.id}" onclick="event.stopPropagation(); toggleFavorite('${place.id}')" aria-label="Toggle favorite">${isFav ? '★' : '☆'}</button>`;
+  const placeId = escapeHTML(place.id);
+  const favBtn = `<button class="favorite-btn${isFav ? ' active' : ''}" data-venue="${placeId}" onclick="event.stopPropagation(); toggleFavorite(this.dataset.venue)" aria-label="Toggle favorite">${isFav ? '★' : '☆'}</button>`;
   return `
     <div class="card">
       ${favBtn}
       <div class="card-image-wrap">
-        <img src="${place.image}" alt="${escapeHTML(place.name)}" loading="lazy">
+        <img src="${safeUrl(place.image)}" alt="${escapeHTML(place.name)}" loading="lazy">
       </div>
       <div class="card-body">
         <div class="live-counter">
           <span class="pulse"></span>
-          <span id="counter-${place.id}">${place.activeCount}</span> people here now
+          <span id="counter-${placeId}">${Number(place.activeCount) || 0}</span> people here now
         </div>
         <h3 class="card-title">${escapeHTML(place.name)}</h3>
         <p class="card-text">${escapeHTML(place.description)}</p>
         ${selectHTML}
-        <div class="badge-age">Age: <strong>${place.minAge}–${place.maxAge}</strong></div>
-        <a href="${place.locationUrl}" target="_blank" rel="noopener noreferrer" class="map-link">📍 Google Maps</a>
-        <a class="btn-primary" href="detail.html?id=${place.id}">${showActions ? 'Book Here' : 'View Place'}</a>
+        <div class="badge-age">Age: <strong>${Number(place.minAge) || 0}–${Number(place.maxAge) || 0}</strong></div>
+        <a href="${safeUrl(place.locationUrl)}" target="_blank" rel="noopener noreferrer" class="map-link">📍 Google Maps</a>
+        <a class="btn-primary" href="detail.html?id=${encodeURIComponent(place.id)}">${showActions ? 'Book Here' : 'View Place'}</a>
       </div>
     </div>`;
 }
@@ -404,7 +417,7 @@ function loadDetailPageFromQuery() {
   detailHeader.innerHTML = `
     <h1>${escapeHTML(selectedPlace.name)}</h1>
     <p class="detail-sub">${escapeHTML(selectedPlace.description)}</p>
-    <a href="${selectedPlace.locationUrl}" target="_blank" rel="noopener noreferrer" class="map-link">📍 Open in Google Maps</a>
+    <a href="${safeUrl(selectedPlace.locationUrl)}" target="_blank" rel="noopener noreferrer" class="map-link">📍 Open in Google Maps</a>
     <h4>Live age counter for ${escapeHTML(selectedPlace.name)}</h4>
     <div class="stats-grid">
       <div class="stat-box">
@@ -456,8 +469,8 @@ async function handleInitialRegistration(event) {
     hasError = true;
   } else if (emailError) emailError.style.display = 'none';
 
-  if (password.length < 6) {
-    if (passwordError) { passwordError.textContent = 'Password must be at least 6 characters.'; passwordError.style.display = 'block'; }
+  if (password.length < 8) {
+    if (passwordError) { passwordError.textContent = 'Password must be at least 8 characters.'; passwordError.style.display = 'block'; }
     hasError = true;
   } else if (password !== confirmPassword) {
     if (passwordError) { passwordError.textContent = 'Passwords do not match.'; passwordError.style.display = 'block'; }
@@ -498,7 +511,7 @@ async function handleSignIn(event) {
     });
     setSessionId(token);
     await loadUserState();
-    window.location.href = ADMIN_EMAILS.has((user.email || '').toLowerCase())
+    window.location.href = user.isAdmin
       ? 'admin.html'
       : 'home.html';
   } catch (err) {
@@ -581,6 +594,7 @@ async function handleLogout() {
   const btn = document.getElementById('logout-btn');
   if (!confirm('Are you sure you want to logout?')) return;
   if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Logging out…'; }
+  try { await api('/api/user', { method: 'POST', body: { action: 'logout' } }); } catch {}
   setSessionId('');
   currentUser.email = '';
   currentUser.ageRange = '';
@@ -614,7 +628,9 @@ async function handleProfileEdit(event) {
   const emailInput = document.getElementById('user-email');
   const passwordInput = document.getElementById('user-password');
   const confirmInput = document.getElementById('profile-confirm-password');
+  const currentInput = document.getElementById('profile-current-password');
   if (!emailInput || !passwordInput) return;
+  const currentPassword = currentInput ? currentInput.value : '';
 
   const email = emailInput.value.trim();
   const password = passwordInput.value.trim();
@@ -622,11 +638,13 @@ async function handleProfileEdit(event) {
 
   if (!email || !password) return showToast('Please enter both email and password.', 'error');
   if (email.length < 6 || email.length > 60) return showToast('Email must be 6–60 chars.', 'error');
-  if (password.length < 6) return showToast('Password must be at least 6 characters.', 'error');
+  if (password.length < 8) return showToast('Password must be at least 8 characters.', 'error');
   if (confirm && password !== confirm) return showToast('Passwords do not match.', 'error');
+  if (!currentPassword) return showToast('Enter your current password to save changes.', 'error');
 
   try {
-    const { user } = await api('/api/profile', { method: 'POST', body: { email, password } });
+    const { user } = await api('/api/profile', { method: 'POST', body: { email, password, currentPassword } });
+    if (currentInput) currentInput.value = '';
     currentUser.email = user.email;
     updateAccountUI();
     showToast('✅ Profile updated', 'success');
@@ -922,9 +940,10 @@ async function handleAdminLogin(event) {
   }
 
   try {
-    const { token } = await api('/api/admin', { method: 'POST', body: { email, password, code: authCode } });
+    const { token, user } = await api('/api/admin', { method: 'POST', body: { email, password, code: authCode } });
     setSessionId(token);
     currentUser.email = user.email;
+    currentUser.isAdmin = true;
     if (error) error.style.display = 'none';
     document.getElementById('admin-login-view').style.display = 'none';
     document.getElementById('admin-dashboard-view').style.display = 'block';
@@ -941,6 +960,7 @@ async function handleAdminLogin(event) {
 }
 
 function adminLogout() {
+  api('/api/user', { method: 'POST', body: { action: 'logout' } }).catch(() => {});
   setSessionId('');
   document.getElementById('admin-login-view').style.display = 'block';
   document.getElementById('admin-dashboard-view').style.display = 'none';

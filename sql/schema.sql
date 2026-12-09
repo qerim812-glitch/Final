@@ -10,7 +10,8 @@ CREATE TABLE IF NOT EXISTS users (
   email          TEXT NOT NULL UNIQUE,
   password_hash  TEXT NOT NULL,
   age_range      TEXT NOT NULL DEFAULT '',
-  created_at     TEXT NOT NULL
+  created_at     TEXT NOT NULL,
+  is_admin       INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_users_email ON users (email);
 

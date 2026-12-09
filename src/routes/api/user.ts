@@ -7,6 +7,7 @@ import {
   parseJson,
   preflight,
   sanitize,
+  sessionToken,
   sessionUserId,
 } from "../../lib/api-helpers";
 
@@ -41,14 +42,25 @@ export const Route = createFileRoute("/api/user")({
         }>(request);
         if (!body) return json({ error: "Invalid request body" }, 400);
 
-        const email = sanitize(body.email);
+        if (body.action === "logout") {
+          const token = sessionToken(request);
+          if (token) db.revokeSession(token);
+          return json({ ok: true });
+        }
+
+        const email = sanitize(body.email).toLowerCase();
         const password = sanitize(body.password, 128);
         const ageRange = sanitize(body.ageRange, 16);
 
         if (!isValidEmail(email)) return json({ error: "Invalid email format" }, 400);
-        if (password.length < 6) return json({ error: "Password too short" }, 400);
+        if (password.length < (body.action === "login" ? 1 : 8)) {
+          return json({ error: "Password must be at least 8 characters" }, 400);
+        }
 
         if (body.action === "login") {
+          if (db.isLoginLocked(email)) {
+            return json({ error: "Too many failed attempts. Try again in 15 minutes." }, 429);
+          }
           const existing = await db.authenticate(email, password);
           if (!existing) return json({ error: "Invalid email or password" }, 401);
           return json({ user: publicUser(existing), token: db.createSession(existing.userId) });

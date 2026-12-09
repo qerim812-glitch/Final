@@ -18,19 +18,15 @@ Postgres) without reshaping the application code — the module boundary is
   venues, and every bar-location slug. No sample members, bookings or
   reports are seeded — those appear as users use the app.
 
-## Built-in credentials
+## Admin accounts
 
-| Role  | Login                                | Password      |
-| ----- | ------------------------------------ | ------------- |
-| Admin | `admin` or `admin@socialcircle.al`   | `Admin2016`   |
-| Admin | `mexhidara1@gmail.com`               | `Karomio123!` |
+The two seeded admin accounts (`admin@socialcircle.al` and the owner's
+address) have **no password in source control**. They sign in with the
+`ADMIN_PASSWORD` secret (min 12 characters) plus a TOTP code from
+`ADMIN_TOTP_SECRET`, both set as server environment secrets. With either
+secret missing, admin sign-in is disabled.
 
-Both admin accounts have identical privileges — the server treats every
-address in `ADMIN_EMAILS` (defined in `src/lib/db.ts`) the same.
-
-Password hashes in `seed.sql` are `SHA-256('sc:' || plaintext)`, matching the
-prototype hasher in `src/lib/db.ts`. Swap for bcrypt/argon2 when you move to a
-real backend and re-generate these rows.
+Admin rights come from the `is_admin` column, never from the email address.
 
 ## Local use (SQLite)
 

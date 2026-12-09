@@ -1,27 +1,29 @@
 -- Seed data for a fresh The Social Circle database.
 --
--- password_hash values are SHA-256('sc:' || plaintext) — matches the hasher
--- in src/lib/db.ts. Regenerate these rows if you move to bcrypt/argon2.
+-- Admin rows carry the marker 'env:ADMIN_PASSWORD' instead of a hash: their
+-- password is read from the ADMIN_PASSWORD server secret.
 
 -- ────────────────────────────────────────────────────────────
 -- Admin accounts
 -- Both have full admin privileges. Mirrors ADMIN_SEEDS in src/lib/db.ts.
 -- ────────────────────────────────────────────────────────────
--- admin@socialcircle.al  /  Admin2016
-INSERT INTO users (user_id, email, password_hash, age_range, created_at) VALUES
+-- admin@socialcircle.al
+INSERT INTO users (user_id, email, password_hash, age_range, created_at, is_admin) VALUES
   ('USR-ADMIN',
    'admin@socialcircle.al',
-   'f34fa0e07848b4a33ef8e1649cc12ee8a28b007820fe7fcfe35ae4ac36441d5b',
+   'env:ADMIN_PASSWORD',
    '25-30',
-   '2026-01-01T00:00:00.000Z');
+   '2026-01-01T00:00:00.000Z',
+   1);
 
--- mexhidara1@gmail.com  /  Karomio123!
-INSERT INTO users (user_id, email, password_hash, age_range, created_at) VALUES
+-- second admin
+INSERT INTO users (user_id, email, password_hash, age_range, created_at, is_admin) VALUES
   ('USR-ADMIN-2',
    'mexhidara1@gmail.com',
-   '1a3753f3649f0bacd4344ef210fd1c705d1c990ef57deb5e18c732db5768cc7c',
+   'env:ADMIN_PASSWORD',
    '25-30',
-   '2026-01-01T00:00:00.000Z');
+   '2026-01-01T00:00:00.000Z',
+   1);
 
 -- ────────────────────────────────────────────────────────────
 -- Venues shown on the Bookings page. Mirrors DEFAULT_VENUES in db.ts.

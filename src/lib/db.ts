@@ -11,6 +11,9 @@ export type User = {
   passwordHash: string;
   ageRange: string;
   createdAt: string;
+  // Admin rights come from this flag only — never from the email string, which
+  // users can choose at sign-up and change from the profile form.
+  isAdmin: boolean;
 };
 
 export type Booking = {
@@ -134,36 +137,19 @@ const DEFAULT_VENUES: Venue[] = [
   { id: "komiteti", name: "Komiteti", image: "https://images.unsplash.com/photo-1514933651103-005eec06c04b?auto=format&fit=crop&w=600&q=80", description: "Famous Kafe-Muzeum known for vintage Albanian culture, traditional raki, and artistic community.", locationUrl: "https://maps.google.com/?q=Komiteti+Kafe+Muzeum+Tirane+Albania", minAge: 21, maxAge: 55, activeCount: 25, totalBookings: 298, hasLocationsDropdown: false },
 ];
 
-// Every address in this set has full admin privileges. Add more here and the
-// isAdminEmail() helper (plus every route that uses it) picks them up with no
-// further wiring.
-const ADMIN_EMAILS: ReadonlySet<string> = new Set([
-  "admin@socialcircle.al",
-  "mexhidara1@gmail.com",
-]);
-
-export function isAdminEmail(email: string | undefined | null): boolean {
-  return !!email && ADMIN_EMAILS.has(email.toLowerCase());
+export function normalizeEmail(email: string): string {
+  return email.trim().toLowerCase();
 }
 
-// Pre-computed SHA-256('sc:' || password) hashes so the admins are seeded
-// synchronously on module load. Without this the auth check could race the
-// async hash and reject a correct password on the very first request.
-type AdminSeed = { userId: string; email: string; passwordHash: string };
+// Seeded admin accounts. They carry no password in source: the old hardcoded
+// ones were published in the repository and must be treated as compromised.
+// Their password comes from the ADMIN_PASSWORD secret (see authenticate()).
+type AdminSeed = { userId: string; email: string };
 const ADMIN_SEEDS: AdminSeed[] = [
-  {
-    userId: "USR-ADMIN",
-    email: "admin@socialcircle.al",
-    // SHA-256('sc:Admin2016')
-    passwordHash: "f34fa0e07848b4a33ef8e1649cc12ee8a28b007820fe7fcfe35ae4ac36441d5b",
-  },
-  {
-    userId: "USR-ADMIN-2",
-    email: "mexhidara1@gmail.com",
-    // SHA-256('sc:Karomio123!')
-    passwordHash: "1a3753f3649f0bacd4344ef210fd1c705d1c990ef57deb5e18c732db5768cc7c",
-  },
+  { userId: "USR-ADMIN", email: "admin@socialcircle.al" },
+  { userId: "USR-ADMIN-2", email: "mexhidara1@gmail.com" },
 ];
+const ENV_PASSWORD_MARKER = "env:ADMIN_PASSWORD";
 
 const store: Store = globalThis.__socialCircleStore ?? createStore();
 if (!globalThis.__socialCircleStore) {
@@ -179,9 +165,10 @@ function seedAdmins(): void {
     const admin: User = {
       userId: seed.userId,
       email: seed.email,
-      passwordHash: seed.passwordHash,
+      passwordHash: ENV_PASSWORD_MARKER,
       ageRange: "25-30",
       createdAt: new Date().toISOString(),
+      isAdmin: true,
     };
     store.users.set(admin.userId, admin);
   }
@@ -196,9 +183,19 @@ const PBKDF2_SALT_BYTES = 16;
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const encoder = new TextEncoder();
 
+const ADMIN_SESSION_TTL_MS = 8 * 60 * 60 * 1000;
+const LOGIN_MAX_FAILURES = 5;
+const LOGIN_LOCK_MS = 15 * 60 * 1000;
+
 // Opaque session tokens issued at sign-in. Clients hold only the token, so a
-// guessable user id can no longer act as a credential.
-const sessions = new Map<string, { userId: string; expiresAt: number }>();
+// guessable user id can no longer act as a credential. `admin` is set only by
+// the password + TOTP admin login, so a plain sign-in never reaches admin APIs.
+type Session = { userId: string; expiresAt: number; admin: boolean };
+const sessions = new Map<string, Session>();
+
+// Failed sign-in counters per email, to slow password guessing. Best effort:
+// kept per server instance until the store moves to the database.
+const loginFailures = new Map<string, { count: number; lockedUntil: number }>();
 
 function toHex(bytes: Uint8Array): string {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
@@ -246,6 +243,14 @@ async function legacyDigest(password: string): Promise<string> {
 }
 
 async function verifyPassword(password: string, stored: string): Promise<boolean> {
+  if (stored === ENV_PASSWORD_MARKER) {
+    const secret = process.env["ADMIN_PASSWORD"];
+    // Fail closed: with no secret configured the admin accounts cannot sign in.
+    if (!secret || secret.length < 12) return false;
+    const [a, b] = await Promise.all([legacyDigest(password), legacyDigest(secret)]);
+    return constantTimeEqual(a, b);
+  }
+  if (!stored) return false;
   const parts = stored.split("$");
   if (parts[0] === "pbkdf2" && parts.length === 4) {
     const iterations = Number.parseInt(parts[1], 10);
@@ -258,45 +263,84 @@ async function verifyPassword(password: string, stored: string): Promise<boolean
 
 export const db = {
   findUserByEmail(email: string): User | undefined {
-    return Array.from(store.users.values()).find((u) => u.email === email);
+    const wanted = normalizeEmail(email);
+    return Array.from(store.users.values()).find((u) => normalizeEmail(u.email) === wanted);
   },
 
   async createUser(email: string, password: string, ageRange: string): Promise<User> {
     const user: User = {
       userId: `USR-${store.nextUserSeq++}`,
-      email,
+      email: normalizeEmail(email),
       passwordHash: await hashPassword(password),
       ageRange,
       createdAt: new Date().toISOString(),
+      isAdmin: false,
     };
     store.users.set(user.userId, user);
     return user;
   },
 
+  isLoginLocked(email: string): boolean {
+    const entry = loginFailures.get(normalizeEmail(email));
+    return !!entry && entry.lockedUntil > Date.now();
+  },
+
   async authenticate(email: string, password: string): Promise<User | null> {
-    const user = this.findUserByEmail(email);
-    if (!user) return null;
-    if (!(await verifyPassword(password, user.passwordHash))) return null;
-    if (!user.passwordHash.startsWith("pbkdf2$")) {
+    const key = normalizeEmail(email);
+    if (this.isLoginLocked(key)) return null;
+    const user = this.findUserByEmail(key);
+    const ok = !!user && (await verifyPassword(password, user.passwordHash));
+    if (!ok || !user) {
+      const entry = loginFailures.get(key) ?? { count: 0, lockedUntil: 0 };
+      entry.count += 1;
+      if (entry.count >= LOGIN_MAX_FAILURES) {
+        entry.count = 0;
+        entry.lockedUntil = Date.now() + LOGIN_LOCK_MS;
+      }
+      loginFailures.set(key, entry);
+      return null;
+    }
+    loginFailures.delete(key);
+    if (user.passwordHash !== ENV_PASSWORD_MARKER && !user.passwordHash.startsWith("pbkdf2$")) {
       user.passwordHash = await hashPassword(password);
     }
     return user;
   },
 
-  createSession(userId: string): string {
+  async verifyUserPassword(userId: string, password: string): Promise<boolean> {
+    const user = store.users.get(userId);
+    return !!user && verifyPassword(password, user.passwordHash);
+  },
+
+  createSession(userId: string, admin = false): string {
     const token = crypto.randomUUID();
-    sessions.set(token, { userId, expiresAt: Date.now() + SESSION_TTL_MS });
+    const ttl = admin ? ADMIN_SESSION_TTL_MS : SESSION_TTL_MS;
+    sessions.set(token, { userId, expiresAt: Date.now() + ttl, admin });
     return token;
   },
 
-  resolveSession(token: string): string | null {
+  getSession(token: string): Session | null {
     const session = sessions.get(token);
     if (!session) return null;
     if (session.expiresAt <= Date.now()) {
       sessions.delete(token);
       return null;
     }
-    return session.userId;
+    return session;
+  },
+
+  resolveSession(token: string): string | null {
+    return this.getSession(token)?.userId ?? null;
+  },
+
+  revokeSession(token: string): void {
+    sessions.delete(token);
+  },
+
+  revokeOtherSessions(userId: string, keepToken: string | null): void {
+    for (const [token, session] of sessions) {
+      if (session.userId === userId && token !== keepToken) sessions.delete(token);
+    }
   },
 
   getUser(userId: string): User | undefined {
@@ -306,14 +350,14 @@ export const db = {
   updateUser(userId: string, patch: Partial<Pick<User, "email" | "ageRange">>): User | undefined {
     const user = store.users.get(userId);
     if (!user) return undefined;
-    if (patch.email !== undefined) user.email = patch.email;
+    if (patch.email !== undefined) user.email = normalizeEmail(patch.email);
     if (patch.ageRange !== undefined) user.ageRange = patch.ageRange;
     return user;
   },
 
   async updateUserPassword(userId: string, password: string): Promise<User | undefined> {
     const user = store.users.get(userId);
-    if (!user) return undefined;
+    if (!user || user.isAdmin) return undefined;
     user.passwordHash = await hashPassword(password);
     return user;
   },
@@ -328,6 +372,7 @@ export const db = {
     store.chat = store.chat.filter((m) => m.userId !== userId);
     store.dms = store.dms.filter((m) => m.fromUserId !== userId && m.toUserId !== userId);
     store.activity = store.activity.filter((a) => a.userId !== userId);
+    for (const [k, d] of store.donations) if (d.userId === userId) store.donations.delete(k);
   },
 
   listBookings(userId: string): Booking[] {
