@@ -71,7 +71,7 @@
             <div class="strength-meter" role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100" aria-label="Password strength">
               <div id="password-strength-bar" class="strength-bar"></div>
             </div>
-            <small class="form-hint">Min 6 chars — add numbers and symbols for strength.</small>
+            <small class="form-hint">Min 8 chars — add numbers and symbols for strength.</small>
             <div id="registration-password-error" class="error-message" role="alert" aria-live="polite"></div>
           </div>
           <div class="form-group">
@@ -80,15 +80,16 @@
             <div id="confirm-password-error" class="error-message" role="alert" aria-live="polite"></div>
           </div>
           <div class="form-group">
-            <label for="initial-age-range">Age range</label>
-            <select id="initial-age-range" required>
-              <option value="" disabled selected>Select your age range</option>
-              <option value="18-24">18–24</option>
-              <option value="25-30">25–30</option>
-              <option value="31-36">31–36</option>
-              <option value="37+">37+</option>
-            </select>
+            <label for="initial-display-name">Display name</label>
+            <input type="text" id="initial-display-name" required minlength="2" maxlength="40" autocomplete="nickname" placeholder="How others will see you" />
           </div>
+          <div class="form-group">
+            <label for="initial-dob">Date of birth</label>
+            <input type="date" id="initial-dob" required autocomplete="bday" />
+            <small class="form-hint">You must be 18 or older to join.</small>
+            <div id="registration-dob-error" class="error-message" role="alert" aria-live="polite"></div>
+          </div>
+          <div id="signup-success" class="alert-success" role="status" aria-live="polite"></div>
           <button type="submit" class="btn-primary btn-full-width">Create account</button>
         </form>
 
@@ -99,6 +100,8 @@
     <!-- Kept so the existing registration handler in app.js stays wired up -->
     <form id="initial-registration-form" class="hidden"></form>
 
-    <script src="app.js"></script>
+    <script src="vendor/supabase.js"></script>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
   </body>
 </html>

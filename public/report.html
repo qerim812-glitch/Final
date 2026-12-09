@@ -48,24 +48,28 @@
 
     <div class="booking-form" style="max-width: 600px; margin: 0 auto;">
       <h3>Submit User Report</h3>
-      <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 1rem;">Write your report below describing the situation. Reports are stored securely and sent directly to our administrative review sheet.</p>
+      <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 1rem;">Write your report below describing the situation. Reports are stored securely and reviewed by our moderators.</p>
 
-      <div id="report-success" class="alert-success">Thank you! Your report has been submitted to local storage and sent to the admin spreadsheet.</div>
+      <div id="report-success" class="alert-success">Thank you! Your report was submitted and will be reviewed by our moderators.</div>
 
       <form id="report-form">
         <div class="form-group">
-          <label for="reported-user-id">Reported User ID / Email *</label>
-          <input type="text" id="reported-user-id" required placeholder="e.g. USR-1002 or user@example.al">
+          <label for="reported-user-id">Reported Member *</label>
+          <select id="reported-user-id" required>
+            <option value="" disabled selected>Loading members…</option>
+          </select>
         </div>
         <div class="form-group">
           <label for="report-reason">Reason for Report *</label>
           <select id="report-reason" required>
             <option value="" disabled selected>Select a reason</option>
-            <option value="Inappropriate Behavior">Inappropriate Behavior</option>
-            <option value="Harassment">Harassment</option>
-            <option value="Fake Account / Spam">Fake Account / Spam</option>
-            <option value="No-show / Fake Booking">No-show / Fake Booking</option>
-            <option value="Other">Other</option>
+            <option value="inappropriate_behavior">Inappropriate Behavior</option>
+            <option value="harassment">Harassment</option>
+            <option value="fake_profile">Fake Account / Spam</option>
+            <option value="spam">Spam</option>
+            <option value="no_show">No-show / Fake Booking</option>
+            <option value="safety_concern">Safety Concern</option>
+            <option value="other">Other</option>
           </select>
         </div>
         <div class="form-group">
@@ -81,6 +85,8 @@
     <p>© 2026 The Social Circle. All Rights Reserved.</p>
   </footer>
 
+  <script src="vendor/supabase.js"></script>
+  <script src="config.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

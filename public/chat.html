@@ -61,14 +61,7 @@
       </div>
 
       <div class="chat-messages" id="chat-messages" role="log" aria-live="polite" aria-label="Community chat messages">
-        <div class="chat-msg other">
-          <span class="chat-sender">System</span>
-          Welcome to Tirana Social Chat! Feel free to chat with others in town.
-        </div>
-        <div class="chat-msg other">
-          <span class="chat-sender">USR-1001</span>
-          Hey everyone! Anyone hanging out at Moncherie in Bllok tonight?
-        </div>
+        <p class="muted" style="padding:1rem;">Loading messages…</p>
       </div>
 
       <div class="chat-input-area">
@@ -84,6 +77,8 @@
     <p>© 2026 The Social Circle. All Rights Reserved.</p>
   </footer>
 
+  <script src="vendor/supabase.js"></script>
+  <script src="config.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

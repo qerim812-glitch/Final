@@ -56,7 +56,7 @@
       <h3>Online Payment & Support</h3>
       <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 1.5rem;">Select your preferred online payment method below to make a contribution:</p>
 
-      <div id="donation-success" class="alert-success">Thank you! Your donation transaction has been processed successfully.</div>
+      <div id="donation-success" class="alert-success">Thank you! Your pledge was recorded.</div>
 
       <form id="donation-form">
         <div class="form-group">
@@ -83,23 +83,6 @@
           <div class="bank-box">
             <strong>Stripe Checkout:</strong> Secure card payment powered by Stripe.<br>
             Replace the example checkout URL in the page code with your live Stripe payment link before publishing.
-          </div>
-        </div>
-
-        <div id="card-fields" style="display: none;">
-          <div class="form-group">
-            <label for="card-number">Card Number</label>
-            <input type="text" id="card-number" placeholder="4532 •••• •••• ••••">
-          </div>
-          <div class="form-row">
-            <div class="form-group">
-              <label for="card-expiry">MM/YY</label>
-              <input type="text" id="card-expiry" placeholder="12/28">
-            </div>
-            <div class="form-group">
-              <label for="card-cvv">CVC/CVV</label>
-              <input type="text" id="card-cvv" placeholder="123">
-            </div>
           </div>
         </div>
 
@@ -131,6 +114,8 @@
     <p>© 2026 The Social Circle. All Rights Reserved.</p>
   </footer>
 
+  <script src="vendor/supabase.js"></script>
+  <script src="config.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

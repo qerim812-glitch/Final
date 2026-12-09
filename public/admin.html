@@ -46,26 +46,35 @@
     <div id="admin-login-view">
       <div class="admin-login-box">
         <h2 style="margin-bottom: 0.5rem; text-align: center;">Admin Verification</h2>
-        <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 1.5rem; text-align: center;">Authenticate with Microsoft Authenticator to access portal.</p>
+        <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 1.5rem; text-align: center;">Sign in with your admin account, then confirm with your authenticator app.</p>
 
-        <div id="admin-auth-error" class="alert-error">Unauthorized! Invalid administrator credentials or MFA configuration.</div>
+        <div id="admin-auth-error" class="alert-error" role="alert"></div>
 
         <form id="admin-login-form">
           <div class="form-group">
             <label for="admin-email">Authorized Admin Email</label>
-            <input type="email" id="admin-email" required placeholder="Enter authorized email">
+            <input type="email" id="admin-email" required autocomplete="username" placeholder="Enter authorized email">
           </div>
           <div class="form-group">
             <label for="admin-password">Password</label>
-            <input type="password" id="admin-password" required placeholder="••••••••">
+            <input type="password" id="admin-password" required autocomplete="current-password" placeholder="••••••••">
           </div>
+          <button type="submit" class="btn-primary" style="width: 100%;">Continue</button>
+        </form>
 
-
+        <form id="admin-mfa-form" class="hidden">
+          <div id="admin-mfa-enroll" class="hidden" style="text-align:center;margin-bottom:1rem;">
+            <p style="color: var(--text-muted); font-size: 0.9rem;">Scan this QR code with your authenticator app (e.g. Microsoft or Google Authenticator).</p>
+            <img id="admin-mfa-qr" alt="Authenticator QR code" style="width:200px;height:200px;background:#fff;border-radius:8px;margin:0.75rem auto;display:block;">
+            <p style="font-size:0.8rem;color:var(--text-muted);">Or enter this secret manually:</p>
+            <code id="admin-mfa-secret" style="word-break:break-all;"></code>
+          </div>
           <div class="form-group">
             <label for="admin-2fa">Authenticator code</label>
-            <input type="text" id="admin-2fa" required inputmode="numeric" autocomplete="one-time-code" pattern="\d{6}" placeholder="6-digit code">
+            <input type="text" id="admin-2fa" required inputmode="numeric" autocomplete="one-time-code" pattern="\d{6}" maxlength="6" placeholder="6-digit code">
           </div>
-          <button type="submit" class="btn-primary" style="width: 100%;">Verify & Open Portal</button>
+          <button type="submit" class="btn-primary" style="width: 100%;">Verify &amp; Open Portal</button>
+          <button type="button" class="pill-btn" id="admin-mfa-cancel" style="width: 100%; margin-top: 0.5rem;">Cancel</button>
         </form>
       </div>
     </div>
@@ -73,78 +82,40 @@
     <div id="admin-dashboard-view" style="display: none;">
       <div class="admin-topbar">
         <h2>Admin dashboard</h2>
-        <button class="btn-primary pill-btn" onclick="adminLogout()">Logout</button>
+        <button type="button" id="admin-logout-btn" class="btn-primary pill-btn">Logout</button>
       </div>
 
       <div class="admin-tabs" role="tablist" aria-label="Admin sections">
-        <button type="button" class="admin-tab active" data-admin-tab="bookings">Bookings</button>
+        <button type="button" class="admin-tab active" data-admin-tab="users">Users</button>
+        <button type="button" class="admin-tab" data-admin-tab="bookings">Bookings</button>
+        <button type="button" class="admin-tab" data-admin-tab="venues">Places</button>
         <button type="button" class="admin-tab" data-admin-tab="messages">Messages</button>
         <button type="button" class="admin-tab" data-admin-tab="reports">Reports</button>
-        <button type="button" class="admin-tab" data-admin-tab="venues">Booking places</button>
         <button type="button" class="admin-tab" data-admin-tab="donations">Donations</button>
       </div>
 
+      <!-- USERS -->
+      <section class="admin-panel" data-panel="users">
+        <h3>Members</h3>
+        <div class="spreadsheet-container">
+          <table class="spreadsheet">
+            <thead>
+              <tr><th>Name</th><th>Email</th><th>Age</th><th>Confirmed</th><th>Admin</th><th>Bookings</th><th>Joined</th><th>Last sign-in</th><th>Status</th><th></th></tr>
+            </thead>
+            <tbody id="admin-users-body"></tbody>
+          </table>
+        </div>
+      </section>
+
       <!-- BOOKINGS -->
-      <section class="admin-panel" data-panel="bookings">
+      <section class="admin-panel hidden" data-panel="bookings">
         <h3>User bookings</h3>
         <div class="spreadsheet-container">
           <table class="spreadsheet">
             <thead>
-              <tr>
-                <th>UserID</th>
-                <th>Email</th>
-                <th>Age</th>
-                <th>Place</th>
-                <th>Date</th>
-                <th>Time</th>
-                <th>Created</th>
-              </tr>
+              <tr><th>Member</th><th>Email</th><th>Venue</th><th>Location</th><th>Date</th><th>Time</th><th>Party</th><th>Status</th><th>Created</th><th></th></tr>
             </thead>
             <tbody id="spreadsheet-body"></tbody>
-          </table>
-        </div>
-      </section>
-
-      <!-- MESSAGES -->
-      <section class="admin-panel hidden" data-panel="messages">
-        <h3>Community chat</h3>
-        <div class="spreadsheet-container">
-          <table class="spreadsheet">
-            <thead>
-              <tr><th>When</th><th>User</th><th>Message</th><th></th></tr>
-            </thead>
-            <tbody id="admin-chat-body"></tbody>
-          </table>
-        </div>
-
-        <h3 style="margin-top:2rem;">Direct messages</h3>
-        <div class="spreadsheet-container">
-          <table class="spreadsheet">
-            <thead>
-              <tr><th>When</th><th>From</th><th>To</th><th>Message</th><th></th></tr>
-            </thead>
-            <tbody id="admin-dm-body"></tbody>
-          </table>
-        </div>
-      </section>
-
-      <!-- REPORTS -->
-      <section class="admin-panel hidden" data-panel="reports">
-        <h3>Reports</h3>
-        <div class="spreadsheet-container">
-          <table class="spreadsheet">
-            <thead>
-              <tr>
-                <th>Report ID</th>
-                <th>Reporter</th>
-                <th>Reported user</th>
-                <th>Reason</th>
-                <th>Description</th>
-                <th>When</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody id="reports-spreadsheet-body"></tbody>
           </table>
         </div>
       </section>
@@ -155,20 +126,29 @@
         <form id="admin-venue-form" class="admin-form">
           <input type="hidden" id="venue-id" />
           <div class="form-row">
-            <div class="form-group"><label>Name</label><input type="text" id="venue-name" required /></div>
-            <div class="form-group"><label>Image URL</label><input type="url" id="venue-image" /></div>
+            <div class="form-group"><label for="venue-slug">Slug (URL id)</label><input type="text" id="venue-slug" required pattern="[a-z0-9]+(-[a-z0-9]+)*" maxlength="64" placeholder="e.g. my-venue" /></div>
+            <div class="form-group"><label for="venue-name">Name</label><input type="text" id="venue-name" required maxlength="128" /></div>
           </div>
-          <div class="form-group"><label>Description</label><textarea id="venue-description" rows="2"></textarea></div>
-          <div class="form-group"><label>Google Maps URL</label><input type="url" id="venue-location" /></div>
+          <div class="form-group"><label for="venue-image">Image URL</label><input type="url" id="venue-image" /></div>
+          <div class="form-group"><label for="venue-description">Description</label><textarea id="venue-description" rows="2" maxlength="1024"></textarea></div>
+          <div class="form-group"><label for="venue-location">Google Maps URL</label><input type="url" id="venue-location" /></div>
           <div class="form-row">
-            <div class="form-group"><label>Min age</label><input type="number" id="venue-min" min="0" max="120" value="18" /></div>
-            <div class="form-group"><label>Max age</label><input type="number" id="venue-max" min="0" max="120" value="99" /></div>
-            <div class="form-group"><label>Active now</label><input type="number" id="venue-active" min="0" value="0" /></div>
-            <div class="form-group"><label>Total bookings</label><input type="number" id="venue-total" min="0" value="0" /></div>
+            <div class="form-group"><label for="venue-min">Min age</label><input type="number" id="venue-min" min="18" max="120" value="18" /></div>
+            <div class="form-group"><label for="venue-max">Max age</label><input type="number" id="venue-max" min="18" max="120" value="99" /></div>
+            <div class="form-group"><label for="venue-capacity">Capacity</label><input type="number" id="venue-capacity" min="1" value="100" /></div>
           </div>
+          <div class="form-row">
+            <div class="form-group"><label for="venue-active">Active now</label><input type="number" id="venue-active" min="0" value="0" /></div>
+            <div class="form-group"><label for="venue-total">Total bookings</label><input type="number" id="venue-total" min="0" value="0" /></div>
+          </div>
+          <div class="form-group"><label for="venue-age-breakdown">Age breakdown (JSON object)</label><textarea id="venue-age-breakdown" rows="2" placeholder='{"18-24": 10, "25-35": 8}'>{}</textarea></div>
           <div class="form-group" style="display:flex;align-items:center;gap:0.5rem;">
             <input type="checkbox" id="venue-dropdown" style="width:auto;" />
             <label for="venue-dropdown" style="margin:0;">Has locations dropdown</label>
+          </div>
+          <div class="form-group" style="display:flex;align-items:center;gap:0.5rem;">
+            <input type="checkbox" id="venue-is-active" style="width:auto;" checked />
+            <label for="venue-is-active" style="margin:0;">Active (visible to members)</label>
           </div>
           <div style="display:flex;gap:0.5rem;">
             <button type="submit" class="btn-primary">Save venue</button>
@@ -179,34 +159,64 @@
         <div class="spreadsheet-container" style="margin-top:1.5rem;">
           <table class="spreadsheet">
             <thead>
-              <tr>
-                <th>ID</th>
-                <th>Name</th>
-                <th>Ages</th>
-                <th>Active</th>
-                <th>Bookings</th>
-                <th></th>
-              </tr>
+              <tr><th>Slug</th><th>Name</th><th>Ages</th><th>Capacity</th><th>Active now</th><th>Bookings</th><th>Dropdown</th><th>Status</th><th></th></tr>
             </thead>
             <tbody id="admin-venues-body"></tbody>
+          </table>
+        </div>
+
+        <h3 style="margin-top:2rem;">Locations</h3>
+        <form id="admin-location-form" class="admin-form">
+          <div class="form-row">
+            <div class="form-group"><label for="location-venue">Venue</label><select id="location-venue" required></select></div>
+            <div class="form-group"><label for="location-name">New location name</label><input type="text" id="location-name" required maxlength="128" /></div>
+          </div>
+          <button type="submit" class="btn-primary">Add location</button>
+        </form>
+        <div class="spreadsheet-container" style="margin-top:1rem;">
+          <table class="spreadsheet">
+            <thead><tr><th>Name</th><th>Status</th><th></th></tr></thead>
+            <tbody id="admin-locations-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- MESSAGES -->
+      <section class="admin-panel hidden" data-panel="messages">
+        <h3>Community chat</h3>
+        <div class="spreadsheet-container">
+          <table class="spreadsheet">
+            <thead><tr><th>When</th><th>User</th><th>Message</th><th>Visibility</th><th></th></tr></thead>
+            <tbody id="admin-chat-body"></tbody>
+          </table>
+        </div>
+
+        <h3 style="margin-top:2rem;">Direct messages</h3>
+        <div class="spreadsheet-container">
+          <table class="spreadsheet">
+            <thead><tr><th>When</th><th>From</th><th>To</th><th>Message</th><th>Read</th><th></th></tr></thead>
+            <tbody id="admin-dm-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- REPORTS -->
+      <section class="admin-panel hidden" data-panel="reports">
+        <h3>Reports</h3>
+        <div class="spreadsheet-container">
+          <table class="spreadsheet">
+            <thead><tr><th>When</th><th>Reporter</th><th>Reported user</th><th>Reason</th><th>Description</th><th>Status</th><th>Resolution note</th><th></th></tr></thead>
+            <tbody id="reports-spreadsheet-body"></tbody>
           </table>
         </div>
       </section>
 
       <!-- DONATIONS -->
       <section class="admin-panel hidden" data-panel="donations">
-        <h3>Donations received</h3>
+        <h3>Donation pledges</h3>
         <div class="spreadsheet-container">
           <table class="spreadsheet">
-            <thead>
-              <tr>
-                <th>When</th>
-                <th>User</th>
-                <th>Method</th>
-                <th>Amount</th>
-                <th></th>
-              </tr>
-            </thead>
+            <thead><tr><th>When</th><th>Donor</th><th>Method</th><th>Amount</th><th>Status</th><th></th></tr></thead>
             <tbody id="admin-donations-body"></tbody>
           </table>
         </div>
@@ -218,6 +228,8 @@
     <p>© 2026 The Social Circle. All Rights Reserved.</p>
   </footer>
 
+  <script src="vendor/supabase.js"></script>
+  <script src="config.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

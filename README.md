@@ -27,3 +27,24 @@ npm run dev
 - TypeScript
 - React
 - Tailwind CSS
+
+## Data (Supabase)
+
+All app data (accounts, venues, bookings, chat, messages, reports, donations)
+lives in Supabase. The schema, Row Level Security policies and RPC functions are
+in `supabase/migrations/`. The browser talks to Supabase directly with the
+public publishable key (`public/config.js`); RLS is the access control.
+
+### Admins
+
+Grant admin rights in the Supabase SQL editor:
+
+```sql
+update auth.users
+set raw_app_meta_data = raw_app_meta_data || '{"role":"admin"}'
+where email = 'admin@example.com';
+```
+
+On the first admin login at `/admin.html` the admin must set up TOTP two-factor
+authentication (scan the QR code with an authenticator app and enter the
+6-digit code). Admin features only work in a 2FA-verified session.

@@ -50,21 +50,17 @@
       <div class="chat-header" style="flex-direction: column; align-items: flex-start; gap: 0.5rem;">
         <div style="display: flex; justify-content: space-between; width: 100%; align-items: center;">
           <strong>🔒 Private Message Thread</strong>
-          <span style="font-size: 0.85rem; color: var(--text-muted);">Active Chat Partner: <strong id="dm-recipient-label">USR-1001</strong></span>
+          <span style="font-size: 0.85rem; color: var(--text-muted);">Active Chat Partner: <strong id="dm-recipient-label">—</strong></span>
         </div>
         <div class="form-group" style="width: 100%; margin-bottom: 0;">
           <select id="dm-recipient-select" aria-label="Select chat partner" style="padding: 0.4rem; font-size: 0.9rem;">
-            <option value="USR-1001">Chat with USR-1001 (ardi.b@example.al)</option>
-            <option value="USR-1002">Chat with USR-1002 (elena.k@example.al)</option>
+            <option value="" disabled selected>Loading members…</option>
           </select>
         </div>
       </div>
 
       <div class="chat-messages" id="dm-messages" role="log" aria-live="polite" aria-label="Private message thread">
-        <div class="chat-msg other">
-          <span class="chat-sender">USR-1001</span>
-          Hey there! Saw you were planning to visit Mulliri. Want to grab a table together?
-        </div>
+        <p class="muted" style="padding:1rem;">Choose a member to start a conversation.</p>
       </div>
 
       <div class="chat-input-area">
@@ -80,6 +76,8 @@
     <p>© 2026 The Social Circle. All Rights Reserved.</p>
   </footer>
 
+  <script src="vendor/supabase.js"></script>
+  <script src="config.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
