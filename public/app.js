@@ -1158,6 +1158,7 @@ async function renderAdminUsers() {
       <td>${escapeHTML(u.display_name)}</td>
       <td>${escapeHTML(u.email)}</td>
       <td>${escapeHTML(ageFromDob(u.date_of_birth) ?? '—')}</td>
+      <td>${u.gender === 'male' ? 'Male' : u.gender === 'female' ? 'Female' : '—'}</td>
       <td>${u.email_confirmed ? 'Yes' : 'No'}</td>
       <td>${u.is_admin ? 'Yes' : 'No'}</td>
       <td>${Number(u.bookings) || 0}</td>
@@ -1165,7 +1166,7 @@ async function renderAdminUsers() {
       <td>${escapeHTML(fmtDateTime(u.last_sign_in_at))}</td>
       <td>${u.is_suspended ? 'Suspended' : 'Active'}</td>
       <td><button type="button" class="${u.is_suspended ? 'link' : 'link-danger'}" data-suspend="${escapeHTML(u.id)}" data-to="${u.is_suspended ? '0' : '1'}">${u.is_suspended ? 'Unsuspend' : 'Suspend'}</button></td>
-    </tr>`).join('') : emptyRow(10, 'No members yet.');
+    </tr>`).join('') : emptyRow(11, 'No members yet.');
   body.onclick = (e) => {
     const btn = e.target.closest('[data-suspend]');
     if (!btn) return;
